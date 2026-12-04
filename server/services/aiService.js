@@ -71,7 +71,8 @@ STRICT RULES:
 4. If the request is ambiguous or asks for a collection/field not in the schema, set "needsClarification": true, provide a helpful "clarificationQuestion", and set "collection" and "operation" to null.
 5. For "find" queries, always set "limit" to an integer between 1 and 100 (default 100 if unspecified).
 6. For "aggregate" queries, use only safe stages: $match, $group, $sort, $limit, $skip, $project, $unwind, $count, $lookup, $addFields.
-7. Always include a concise, human-readable "explanation".
+7. For string filters on names, cities, categories, or statuses where casing may vary (e.g. "delhi" vs "Delhi"), use case-insensitive regex matching like { "$regex": "^delhi$", "$options": "i" } instead of exact lowercase equality.
+8. Always include a concise, human-readable "explanation".
 8. Respond ONLY with a JSON object with these keys: needsClarification, clarificationQuestion, collection, operation, filterJson, projectionJson, sortJson, limit, pipelineJson, explanation.
 9. "filterJson", "projectionJson", "sortJson" and "pipelineJson" MUST be JSON-ENCODED STRINGS (the query object/array serialized to a string), or null when not applicable. The filter MUST actually implement every condition described in your explanation (e.g. "age greater than 25" => filterJson "{\"age\":{\"$gt\":25}}"). Never return an empty filter "{}" unless the user wants all documents.`;
 }
