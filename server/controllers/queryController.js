@@ -136,6 +136,7 @@ export async function executeQueryEndpoint(req, res, next) {
 
     if (!skipHistory) {
       await recordQueryHistory({
+        sessionId: req.sessionId,
         prompt,
         generatedQuery: rawQuery,
         collection: validatedQuery.collection,
@@ -155,6 +156,7 @@ export async function executeQueryEndpoint(req, res, next) {
   } catch (err) {
     if (!skipHistory && conn) {
       await recordQueryHistory({
+        sessionId: req.sessionId,
         prompt,
         generatedQuery: rawQuery || null,
         collection: rawQuery?.collection || null,
@@ -175,7 +177,7 @@ export async function executeQueryEndpoint(req, res, next) {
 export async function listQueryHistory(req, res, next) {
   try {
     const limit = req.query?.limit ? Number(req.query.limit) : 50;
-    const history = await getQueryHistory(limit);
+    const history = await getQueryHistory(req.sessionId, limit);
     res.status(200).json({
       success: true,
       data: history,
@@ -190,7 +192,7 @@ export async function listQueryHistory(req, res, next) {
  */
 export async function getQueryHistoryItem(req, res, next) {
   try {
-    const item = await getQueryHistoryById(req.params.id);
+    const item = await getQueryHistoryById(req.sessionId, req.params.id);
     if (!item) {
       const err = new Error('Query history item not found.');
       err.statusCode = 404;
