@@ -107,3 +107,41 @@ export async function inspectCollectionSchema(db, collectionName) {
     sampleDocuments: docs.slice(0, MAX_SAMPLE_FOR_UI),
   };
 }
+
+/**
+ * Extracts schema metadata (collection names, field names, and inferred types)
+ * for AI query generation. Never includes raw document contents.
+ */
+export async function getSchemaSummaryForAi(db, targetCollections = null) {
+  const allCollections = await listCollections(db);
+  const selected =
+    Array.isArray(targetCollections) && targetCollections.length > 0
+      ? allCollections.filter((c) => targetCollections.includes(c.name))
+      : allCollections;
+
+  const summaries = await Promise.all(
+    selected.map(async (col) => {
+      const docs = await db
+        .collection(col.name)
+        .find({})
+        .limit(MAX_SAMPLE_FOR_INFERENCE)
+        .maxTimeMS(5000)
+        .toArray();
+
+      const fieldMap = new Map();
+      for (const doc of docs) {
+        collectFields(doc, '', fieldMap, 0);
+      }
+
+      return {
+        collection: col.name,
+        fields: Array.from(fieldMap.values()).map((f) => ({
+          name: f.name,
+          types: Array.from(f.types),
+        })),
+      };
+    })
+  );
+
+  return summaries;
+}

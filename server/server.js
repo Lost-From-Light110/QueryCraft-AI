@@ -8,6 +8,7 @@ import { apiRateLimiter } from './middleware/rateLimiter.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 import connectionRoutes from './routes/connectionRoutes.js';
 import schemaRoutes from './routes/schemaRoutes.js';
+import queryRoutes from './routes/queryRoutes.js';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -42,6 +43,7 @@ app.get('/api/health', (req, res) => {
 // API Routes
 app.use('/api/database', connectionRoutes);
 app.use('/api/database', schemaRoutes);
+app.use('/api/query', queryRoutes);
 
 // Error handling
 app.use(notFoundHandler);

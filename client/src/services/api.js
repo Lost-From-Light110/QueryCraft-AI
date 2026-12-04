@@ -44,4 +44,11 @@ export async function fetchCollectionSchema(collectionName) {
   return api.get(`/database/schema/${encodeURIComponent(collectionName)}`);
 }
 
+export async function generateQuery(prompt, collections = null) {
+  return api.post('/query/generate', {
+    prompt,
+    ...(Array.isArray(collections) && collections.length > 0 ? { collections } : {}),
+  });
+}
+
 export default api;
