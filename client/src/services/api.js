@@ -51,4 +51,12 @@ export async function generateQuery(prompt, collections = null) {
   });
 }
 
+export async function validateQueryApi(query) {
+  return api.post('/query/validate', { query });
+}
+
+export async function executeQueryApi(query, { page = 1, pageSize = 20 } = {}) {
+  return api.post('/query/execute', { query, page, pageSize });
+}
+
 export default api;

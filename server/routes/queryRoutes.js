@@ -1,9 +1,15 @@
 import { Router } from 'express';
-import { generateQuery } from '../controllers/queryController.js';
+import {
+  generateQuery,
+  validateQueryEndpoint,
+  executeQueryEndpoint,
+} from '../controllers/queryController.js';
 import { queryRateLimiter } from '../middleware/rateLimiter.js';
 
 const router = Router();
 
 router.post('/generate', queryRateLimiter, generateQuery);
+router.post('/validate', queryRateLimiter, validateQueryEndpoint);
+router.post('/execute', queryRateLimiter, executeQueryEndpoint);
 
 export default router;

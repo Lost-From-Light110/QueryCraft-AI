@@ -9,11 +9,13 @@ import {
   Database,
   Plug,
   Play,
-  ShieldAlert,
+  ShieldCheck,
+  ShieldX,
   Code2,
+  Clock,
 } from 'lucide-react';
 import { useConnection } from '../context/ConnectionContext';
-import { generateQuery } from '../services/api';
+import { generateQuery, executeQueryApi } from '../services/api';
 
 const EXAMPLE_PROMPTS = [
   'Find all users older than 25.',
@@ -32,8 +34,11 @@ export default function QueryEditor() {
   const [prompt, setPrompt] = useState('');
   const [selectedCollections, setSelectedCollections] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [executing, setExecuting] = useState(false);
   const [error, setError] = useState(null);
+  const [execError, setExecError] = useState(null);
   const [result, setResult] = useState(null);
+  const [execResult, setExecResult] = useState(null);
   const [copied, setCopied] = useState(false);
 
   function toggleCollection(name) {
@@ -48,6 +53,8 @@ export default function QueryEditor() {
 
     setLoading(true);
     setError(null);
+    setExecError(null);
+    setExecResult(null);
     setCopied(false);
 
     try {
@@ -58,6 +65,22 @@ export default function QueryEditor() {
       setResult(null);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleExecute() {
+    if (!result?.query || !result?.validation?.valid || executing) return;
+
+    setExecuting(true);
+    setExecError(null);
+    try {
+      const res = await executeQueryApi(result.query, { page: 1, pageSize: 20 });
+      setExecResult(res?.data || null);
+    } catch (err) {
+      setExecError(err.message);
+      setExecResult(null);
+    } finally {
+      setExecuting(false);
     }
   }
 
@@ -91,6 +114,8 @@ export default function QueryEditor() {
     );
   }
 
+  const isValidated = Boolean(result?.validation?.valid);
+
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -118,7 +143,6 @@ export default function QueryEditor() {
               className="w-full rounded-lg border border-zinc-800 bg-zinc-950/80 px-3.5 py-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-indigo-500 resize-none"
             />
 
-            {/* Optional collection filter */}
             {collections.length > 0 && (
               <div>
                 <p className="text-[11px] text-zinc-500 mb-1.5">
@@ -165,7 +189,6 @@ export default function QueryEditor() {
             </div>
           </form>
 
-          {/* Error Banner */}
           {error && (
             <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300 flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
@@ -173,7 +196,6 @@ export default function QueryEditor() {
             </div>
           )}
 
-          {/* Clarification Needed */}
           {result?.needsClarification && (
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-1.5">
               <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
@@ -186,7 +208,6 @@ export default function QueryEditor() {
             </div>
           )}
 
-          {/* AI Explanation */}
           {result?.explanation && (
             <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4 space-y-1.5">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
@@ -198,7 +219,6 @@ export default function QueryEditor() {
             </div>
           )}
 
-          {/* Example Suggestions */}
           <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4 space-y-2.5">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
               Example Prompts
@@ -218,7 +238,7 @@ export default function QueryEditor() {
           </div>
         </div>
 
-        {/* Right Panel: Query Preview */}
+        {/* Right Panel: Query Preview & Execution Controls */}
         <div className="lg:col-span-6 rounded-xl border border-zinc-800/80 bg-zinc-900/40 flex flex-col overflow-hidden">
           <div className="px-5 py-3.5 border-b border-zinc-800/80 flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -254,12 +274,11 @@ export default function QueryEditor() {
                 <p className="text-sm text-zinc-400">
                   {result?.needsClarification
                     ? 'Refine your prompt on the left to generate a query.'
-                    : 'Enter a natural-language question and click Generate Query to preview the structured MongoDB query.'}
+                    : 'Enter a natural-language question and click Generate Query to preview and validate.'}
                 </p>
               </div>
             ) : (
               <>
-                {/* Metadata Badges */}
                 <div className="grid grid-cols-3 gap-3 text-xs">
                   <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
                     <span className="text-zinc-500 block">Collection</span>
@@ -273,16 +292,46 @@ export default function QueryEditor() {
                       {result.query.operation}
                     </span>
                   </div>
-                  <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 p-3">
-                    <span className="text-amber-400/80 block">Validation</span>
-                    <span className="font-medium text-amber-300 mt-0.5 flex items-center gap-1">
-                      <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-                      Pending (M4)
+                  <div
+                    className={`rounded-lg border p-3 ${
+                      isValidated
+                        ? 'border-emerald-500/25 bg-emerald-500/10'
+                        : 'border-red-500/25 bg-red-500/10'
+                    }`}
+                  >
+                    <span
+                      className={`block ${
+                        isValidated ? 'text-emerald-400/80' : 'text-red-400/80'
+                      }`}
+                    >
+                      Validation
+                    </span>
+                    <span
+                      className={`font-medium mt-0.5 flex items-center gap-1 ${
+                        isValidated ? 'text-emerald-300' : 'text-red-300'
+                      }`}
+                    >
+                      {isValidated ? (
+                        <>
+                          <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                          Passed
+                        </>
+                      ) : (
+                        <>
+                          <ShieldX className="w-3.5 h-3.5 shrink-0" />
+                          Rejected
+                        </>
+                      )}
                     </span>
                   </div>
                 </div>
 
-                {/* Original Request */}
+                {!isValidated && result?.validation?.error && (
+                  <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
+                    {result.validation.error}
+                  </div>
+                )}
+
                 <div className="text-xs">
                   <span className="text-zinc-500 block mb-1">Original Request</span>
                   <p className="rounded-lg border border-zinc-800 bg-zinc-950/50 px-3 py-2 text-zinc-300">
@@ -290,29 +339,31 @@ export default function QueryEditor() {
                   </p>
                 </div>
 
-                {/* Generated Query JSON */}
                 <div className="flex-1 flex flex-col">
                   <span className="text-xs text-zinc-500 block mb-1.5">
                     Generated MongoDB Query
                   </span>
-                  <pre className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950/90 p-4 text-xs font-mono text-emerald-300 overflow-x-auto max-h-[340px]">
+                  <pre className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950/90 p-4 text-xs font-mono text-emerald-300 overflow-x-auto max-h-[300px]">
                     {JSON.stringify(result.query, null, 2)}
                   </pre>
                 </div>
 
-                {/* Explicit Execution Control (activated in Milestone 4) */}
                 <div className="pt-2 flex items-center justify-between border-t border-zinc-800/80">
                   <span className="text-[11px] text-zinc-500">
-                    Queries are never auto-executed without validation.
+                    Max 100 docs · 5000ms timeout
                   </span>
                   <button
                     type="button"
-                    disabled
-                    title="Query validation & execution will be enabled in Milestone 4"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600/30 text-emerald-300/60 border border-emerald-500/20 text-xs font-medium cursor-not-allowed"
+                    disabled={!isValidated || executing}
+                    onClick={handleExecute}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-medium transition-colors cursor-pointer disabled:cursor-not-allowed"
                   >
-                    <Play className="w-3.5 h-3.5" />
-                    Execute Query (Milestone 4)
+                    {executing ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Play className="w-3.5 h-3.5" />
+                    )}
+                    {executing ? 'Executing...' : 'Execute Query'}
                   </button>
                 </div>
               </>
@@ -320,6 +371,36 @@ export default function QueryEditor() {
           </div>
         </div>
       </div>
+
+      {/* Bottom Section: Basic Execution Output (Full Results Dashboard in Milestone 5) */}
+      {execError && (
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300 flex items-center gap-2.5">
+          <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
+          <span>Execution failed: {execError}</span>
+        </div>
+      )}
+
+      {execResult && (
+        <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-zinc-800/80 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 text-xs">
+              <span className="font-semibold text-zinc-200">
+                Execution Results ({execResult.returnedCount} of {execResult.totalCount})
+              </span>
+              <span className="inline-flex items-center gap-1 text-zinc-400 font-mono">
+                <Clock className="w-3.5 h-3.5 text-indigo-400" />
+                {execResult.executionTimeMs} ms
+              </span>
+            </div>
+            <span className="text-[11px] text-zinc-500">
+              Full interactive table &amp; pagination coming in Milestone 5
+            </span>
+          </div>
+          <pre className="p-4 text-xs font-mono text-zinc-300 overflow-x-auto max-h-[360px] bg-zinc-950/60">
+            {JSON.stringify(execResult.documents, null, 2)}
+          </pre>
+        </div>
+      )}
     </div>
   );
 }
