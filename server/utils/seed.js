@@ -1,9 +1,16 @@
 import 'dotenv/config';
+import dns from 'node:dns';
 import { MongoClient } from 'mongodb';
 import { maskMongoUri } from '../config/db.js';
 
+if (process.env.DNS_SERVERS?.trim()) {
+  dns.setServers(process.env.DNS_SERVERS.split(',').map((s) => s.trim()).filter(Boolean));
+}
+
 const SEED_URI =
-  process.env.SEED_MONGODB_URI?.trim() || 'mongodb://localhost:27017';
+  process.env.SEED_MONGODB_URI?.trim() ||
+  process.env.MONGODB_URI?.trim() ||
+  'mongodb://localhost:27017';
 const SEED_DB_NAME = process.env.SEED_DB_NAME?.trim() || 'querycraft_sample';
 
 function daysAgo(days) {

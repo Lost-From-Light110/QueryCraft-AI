@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import dns from 'node:dns';
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
@@ -9,6 +10,18 @@ import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 import connectionRoutes from './routes/connectionRoutes.js';
 import schemaRoutes from './routes/schemaRoutes.js';
 import queryRoutes from './routes/queryRoutes.js';
+
+// Optional: override Node's DNS resolvers (needed when the OS-provided resolver list
+// is unusable by Node, which breaks mongodb+srv:// SRV lookups).
+if (process.env.DNS_SERVERS?.trim()) {
+  const servers = process.env.DNS_SERVERS.split(',').map((s) => s.trim()).filter(Boolean);
+  try {
+    dns.setServers(servers);
+    console.log(`[DNS] Using custom DNS servers: ${servers.join(', ')}`);
+  } catch (err) {
+    console.warn(`[DNS] Invalid DNS_SERVERS value ignored: ${err.message}`);
+  }
+}
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;

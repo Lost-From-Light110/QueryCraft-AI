@@ -20,25 +20,30 @@ const QUERY_RESPONSE_SCHEMA = {
       enum: ['find', 'countDocuments', 'aggregate', null],
       description: 'Read-only MongoDB operation type.',
     },
-    filter: {
-      type: ['object', 'null'],
-      description: 'MongoDB filter object for find or countDocuments.',
+    // NOTE: Free-form objects/arrays are passed as JSON-encoded STRINGS. Gemini structured
+    // output strips the contents of schema-less `object` types (they come back as `{}`),
+    // which silently dropped filters. Strings preserve the full query content.
+    filterJson: {
+      type: ['string', 'null'],
+      description:
+        'JSON-encoded MongoDB filter object for find or countDocuments, e.g. "{\\"age\\":{\\"$gt\\":25}}". Use "{}" to match all documents.',
     },
-    projection: {
-      type: ['object', 'null'],
-      description: 'Optional MongoDB projection object for find.',
+    projectionJson: {
+      type: ['string', 'null'],
+      description: 'Optional JSON-encoded MongoDB projection object for find, or null.',
     },
-    sort: {
-      type: ['object', 'null'],
-      description: 'Optional MongoDB sort object for find.',
+    sortJson: {
+      type: ['string', 'null'],
+      description: 'Optional JSON-encoded MongoDB sort object for find, e.g. "{\\"orderDate\\":-1}", or null.',
     },
     limit: {
       type: ['integer', 'null'],
       description: 'Result limit between 1 and 100 for find.',
     },
-    pipeline: {
-      type: ['array', 'null'],
-      description: 'MongoDB aggregation pipeline array when operation is aggregate.',
+    pipelineJson: {
+      type: ['string', 'null'],
+      description:
+        'JSON-encoded MongoDB aggregation pipeline array when operation is aggregate, otherwise null.',
     },
     explanation: {
       type: 'string',
@@ -67,7 +72,8 @@ STRICT RULES:
 5. For "find" queries, always set "limit" to an integer between 1 and 100 (default 100 if unspecified).
 6. For "aggregate" queries, use only safe stages: $match, $group, $sort, $limit, $skip, $project, $unwind, $count, $lookup, $addFields.
 7. Always include a concise, human-readable "explanation".
-8. Respond ONLY with valid JSON matching the required structure.`;
+8. Respond ONLY with a JSON object with these keys: needsClarification, clarificationQuestion, collection, operation, filterJson, projectionJson, sortJson, limit, pipelineJson, explanation.
+9. "filterJson", "projectionJson", "sortJson" and "pipelineJson" MUST be JSON-ENCODED STRINGS (the query object/array serialized to a string), or null when not applicable. The filter MUST actually implement every condition described in your explanation (e.g. "age greater than 25" => filterJson "{\"age\":{\"$gt\":25}}"). Never return an empty filter "{}" unless the user wants all documents.`;
 }
 
 function normalizeAiPayload(raw) {
@@ -103,20 +109,41 @@ function normalizeAiPayload(raw) {
     throw err;
   }
 
+  const filter = parseJsonField(raw.filterJson ?? raw.filter, 'filter');
+  const projection = parseJsonField(raw.projectionJson ?? raw.projection, 'projection');
+  const sort = parseJsonField(raw.sortJson ?? raw.sort, 'sort');
+  const pipeline = parseJsonField(raw.pipelineJson ?? raw.pipeline, 'pipeline');
+
   return {
     needsClarification: false,
     clarificationQuestion: null,
     query: {
       collection: raw.collection,
       operation: raw.operation,
-      filter: raw.filter ?? (raw.operation === 'aggregate' ? null : {}),
-      projection: raw.projection ?? null,
-      sort: raw.sort ?? null,
+      filter: filter ?? (raw.operation === 'aggregate' ? null : {}),
+      projection: projection ?? null,
+      sort: sort ?? null,
       limit: raw.limit ?? (raw.operation === 'find' ? 100 : null),
-      pipeline: raw.pipeline ?? null,
+      pipeline: pipeline ?? null,
     },
     explanation,
   };
+}
+
+/**
+ * Accepts either a JSON-encoded string or an already-parsed object/array.
+ */
+function parseJsonField(value, name) {
+  if (value === null || value === undefined || value === '') return null;
+  if (typeof value !== 'string') return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    const err = new Error(`AI returned malformed JSON for "${name}".`);
+    err.statusCode = 502;
+    err.code = 'INVALID_AI_RESPONSE';
+    throw err;
+  }
 }
 
 function parseJsonResponse(text) {
@@ -143,24 +170,74 @@ function parseJsonResponse(text) {
   }
 }
 
+const LLM_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS) || 25000;
+
+function withTimeout(promise, ms, label) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const err = new Error(`${label} timed out after ${ms}ms`);
+      err.code = 'LLM_TIMEOUT';
+      reject(err);
+    }, ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+function isTransientLlmError(err) {
+  const msg = String(err?.message || '');
+  return (
+    err?.code === 'LLM_TIMEOUT' ||
+    [429, 500, 502, 503, 504].includes(err?.status) ||
+    /UNAVAILABLE|high demand|overloaded|RESOURCE_EXHAUSTED|\b(429|503)\b/i.test(msg)
+  );
+}
+
 async function generateWithGemini({ prompt, schemaSummary, apiKey, model }) {
   const ai = new GoogleGenAI({ apiKey });
   const systemInstruction = buildSystemPrompt(schemaSummary);
 
-  const interaction = await ai.interactions.create({
-    model: model || 'gemini-3.8-flash',
-    system_instruction: systemInstruction,
-    input: prompt,
-    response_format: {
-      type: 'text',
-      mime_type: 'application/json',
-      schema: QUERY_RESPONSE_SCHEMA,
-    },
-    store: false,
-  });
+  const fallbacks = (process.env.LLM_FALLBACK_MODELS || '')
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean);
+  const candidates = [...new Set([model || 'gemini-3.8-flash', ...fallbacks])];
 
-  const parsed = parseJsonResponse(interaction.output_text);
-  return normalizeAiPayload(parsed);
+  let lastErr;
+  for (const candidate of candidates) {
+    try {
+      const interaction = await withTimeout(
+        ai.interactions.create({
+          model: candidate,
+          system_instruction: systemInstruction,
+          input: prompt,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: QUERY_RESPONSE_SCHEMA,
+          },
+          store: false,
+        }),
+        LLM_TIMEOUT_MS,
+        `Model ${candidate}`
+      );
+
+      const parsed = parseJsonResponse(interaction.output_text);
+      return normalizeAiPayload(parsed);
+    } catch (err) {
+      lastErr = err;
+      if (!isTransientLlmError(err)) throw err;
+      console.warn(`[AI] Model "${candidate}" unavailable (${err.code || err.status || 'error'}); trying next fallback if any.`);
+    }
+  }
+
+  const err = new Error(
+    'The AI model is temporarily overloaded or unreachable. Please try again in a moment.'
+  );
+  err.statusCode = 503;
+  err.code = 'AI_TEMPORARILY_UNAVAILABLE';
+  err.cause = lastErr;
+  throw err;
 }
 
 async function generateWithOpenAICompatible({ prompt, schemaSummary, apiKey, model, baseUrl }) {
