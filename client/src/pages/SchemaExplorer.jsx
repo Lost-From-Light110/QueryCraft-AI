@@ -122,7 +122,7 @@ export default function SchemaExplorer() {
           </button>
         </div>
 
-        <div className="p-2 space-y-1 max-h-[600px] overflow-y-auto">
+        <div className="p-2 space-y-1 max-h-[240px] lg:max-h-[600px] overflow-y-auto">
           {collectionsLoading && collections.length === 0 ? (
             <div className="p-4 text-xs text-zinc-500 flex items-center gap-2">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />

@@ -341,7 +341,7 @@ export default function QueryEditor() {
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-3 gap-3 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 text-xs">
                   <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
                     <span className="text-zinc-500 block">Collection</span>
                     <span className="font-mono font-semibold text-zinc-100 mt-0.5 block truncate">
@@ -410,7 +410,7 @@ export default function QueryEditor() {
                   </pre>
                 </div>
 
-                <div className="pt-2 flex items-center justify-between border-t border-zinc-800/80">
+                <div className="pt-2 flex flex-wrap items-center justify-between gap-2.5 border-t border-zinc-800/80">
                   <span className="text-[11px] text-zinc-500">
                     Max 100 docs · 5000ms timeout
                   </span>
