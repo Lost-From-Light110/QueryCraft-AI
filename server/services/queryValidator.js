@@ -498,7 +498,9 @@ function validatePipeline(
     }
   }
 
-  if (enforceDefaultLimit && !hasLimitStage) {
+  const lastStage = sanitizedPipeline[sanitizedPipeline.length - 1];
+  const endsWithLimit = lastStage && Object.prototype.hasOwnProperty.call(lastStage, '$limit');
+  if (enforceDefaultLimit && !endsWithLimit) {
     sanitizedPipeline.push({ $limit: MAX_RESULT_LIMIT });
   }
 

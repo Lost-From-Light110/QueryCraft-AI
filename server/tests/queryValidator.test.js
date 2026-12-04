@@ -264,7 +264,7 @@ test('9. Enforces result limit (1..100) and rejects negative/non-numeric/malform
     );
   }
 
-  // Caps $limit inside aggregate pipeline
+  // Caps $limit inside aggregate pipeline AND appends trailing $limit if an expanding stage follows
   const agg = validateQuery(
     {
       collection: 'users',
@@ -274,6 +274,28 @@ test('9. Enforces result limit (1..100) and rejects negative/non-numeric/malform
     SAMPLE_SCHEMA
   );
   assert.deepEqual(agg.pipeline[1], { $limit: 100 });
+  assert.equal(agg.pipeline.length, 2);
+
+  const expandingAgg = validateQuery(
+    {
+      collection: 'orders',
+      operation: 'aggregate',
+      pipeline: [
+        { $limit: 50 },
+        {
+          $lookup: {
+            from: 'users',
+            localField: 'userId',
+            foreignField: '_id',
+            as: 'customer',
+          },
+        },
+        { $unwind: '$customer' },
+      ],
+    },
+    SAMPLE_SCHEMA
+  );
+  assert.deepEqual(expandingAgg.pipeline[expandingAgg.pipeline.length - 1], { $limit: 100 });
 });
 
 test('10. Rejects dangerous ReDoS regular expressions', () => {
