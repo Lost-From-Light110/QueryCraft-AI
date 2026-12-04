@@ -45,10 +45,14 @@ export async function fetchCollectionSchema(collectionName) {
 }
 
 export async function generateQuery(prompt, collections = null) {
-  return api.post('/query/generate', {
-    prompt,
-    ...(Array.isArray(collections) && collections.length > 0 ? { collections } : {}),
-  });
+  return api.post(
+    '/query/generate',
+    {
+      prompt,
+      ...(Array.isArray(collections) && collections.length > 0 ? { collections } : {}),
+    },
+    { timeout: 90000 }
+  );
 }
 
 export async function validateQueryApi(query) {
