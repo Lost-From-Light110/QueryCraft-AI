@@ -55,8 +55,26 @@ export async function validateQueryApi(query) {
   return api.post('/query/validate', { query });
 }
 
-export async function executeQueryApi(query, { page = 1, pageSize = 20 } = {}) {
-  return api.post('/query/execute', { query, page, pageSize });
+export async function executeQueryApi(
+  query,
+  { page = 1, pageSize = 20, prompt = '', explanation = '', skipHistory = false } = {}
+) {
+  return api.post('/query/execute', {
+    query,
+    page,
+    pageSize,
+    prompt,
+    explanation,
+    skipHistory,
+  });
+}
+
+export async function fetchQueryHistory(limit = 50) {
+  return api.get('/query/history', { params: { limit } });
+}
+
+export async function fetchQueryHistoryItem(id) {
+  return api.get(`/query/history/${encodeURIComponent(id)}`);
 }
 
 export default api;

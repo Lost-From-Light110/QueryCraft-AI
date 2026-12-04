@@ -3,6 +3,11 @@ import { getSchemaSummaryForAi } from '../services/schemaService.js';
 import { generateMongoQuery } from '../services/aiService.js';
 import { validateQuery } from '../services/queryValidator.js';
 import { executeValidatedQuery } from '../services/queryExecutor.js';
+import {
+  recordQueryHistory,
+  getQueryHistory,
+  getQueryHistoryById,
+} from '../models/queryHistoryModel.js';
 
 function requireSessionDb(req) {
   const conn = getSessionConnection(req.sessionId);
@@ -102,23 +107,99 @@ export async function validateQueryEndpoint(req, res, next) {
 /**
  * POST /api/query/execute
  * Always validates the query server-side before executing it against the target DB.
+ * Logs execution metadata (never credentials) to persistent Query History.
  */
 export async function executeQueryEndpoint(req, res, next) {
+  const conn = getSessionConnection(req.sessionId);
+  const rawQuery = req.body?.query;
+  const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+  const explanation = typeof req.body?.explanation === 'string' ? req.body.explanation.trim() : null;
+  const skipHistory = Boolean(req.body?.skipHistory);
+
   try {
-    const db = requireSessionDb(req);
-    const schemaSummary = await getSchemaSummaryForAi(db);
+    if (!conn) {
+      const err = new Error('No active target database connection. Please connect to a database first.');
+      err.statusCode = 400;
+      err.code = 'NO_ACTIVE_CONNECTION';
+      throw err;
+    }
+
+    const schemaSummary = await getSchemaSummaryForAi(conn.db);
 
     // Never execute an unvalidated query
-    const validatedQuery = validateQuery(req.body?.query, schemaSummary);
+    const validatedQuery = validateQuery(rawQuery, schemaSummary);
 
-    const result = await executeValidatedQuery(db, validatedQuery, {
+    const result = await executeValidatedQuery(conn.db, validatedQuery, {
       page: req.body?.page,
       pageSize: req.body?.pageSize,
     });
 
+    if (!skipHistory) {
+      await recordQueryHistory({
+        prompt,
+        generatedQuery: rawQuery,
+        collection: validatedQuery.collection,
+        operation: validatedQuery.operation,
+        explanation,
+        status: 'success',
+        executionTimeMs: result.executionTimeMs,
+        returnedCount: result.returnedCount,
+        databaseName: conn.databaseName,
+      });
+    }
+
     res.status(200).json({
       success: true,
       data: result,
+    });
+  } catch (err) {
+    if (!skipHistory && conn) {
+      await recordQueryHistory({
+        prompt,
+        generatedQuery: rawQuery || null,
+        collection: rawQuery?.collection || null,
+        operation: rawQuery?.operation || null,
+        explanation,
+        status: 'error',
+        errorMessage: err.message,
+        databaseName: conn.databaseName,
+      }).catch(() => {});
+    }
+    next(err);
+  }
+}
+
+/**
+ * GET /api/query/history
+ */
+export async function listQueryHistory(req, res, next) {
+  try {
+    const limit = req.query?.limit ? Number(req.query.limit) : 50;
+    const history = await getQueryHistory(limit);
+    res.status(200).json({
+      success: true,
+      data: history,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * GET /api/query/history/:id
+ */
+export async function getQueryHistoryItem(req, res, next) {
+  try {
+    const item = await getQueryHistoryById(req.params.id);
+    if (!item) {
+      const err = new Error('Query history item not found.');
+      err.statusCode = 404;
+      err.code = 'HISTORY_NOT_FOUND';
+      throw err;
+    }
+    res.status(200).json({
+      success: true,
+      data: item,
     });
   } catch (err) {
     next(err);

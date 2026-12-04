@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   Sparkles,
   Copy,
@@ -12,10 +13,10 @@ import {
   ShieldCheck,
   ShieldX,
   Code2,
-  Clock,
 } from 'lucide-react';
 import { useConnection } from '../context/ConnectionContext';
-import { generateQuery, executeQueryApi } from '../services/api';
+import { generateQuery, executeQueryApi, validateQueryApi } from '../services/api';
+import ResultsDashboard from '../components/ResultsDashboard';
 
 const EXAMPLE_PROMPTS = [
   'Find all users older than 25.',
@@ -28,6 +29,7 @@ const EXAMPLE_PROMPTS = [
 ];
 
 export default function QueryEditor() {
+  const location = useLocation();
   const { dbStatus, collections, openConnectModal } = useConnection();
   const isConnected = dbStatus?.targetDb?.connected;
 
@@ -39,7 +41,61 @@ export default function QueryEditor() {
   const [execError, setExecError] = useState(null);
   const [result, setResult] = useState(null);
   const [execResult, setExecResult] = useState(null);
+  const [pageSize, setPageSize] = useState(20);
   const [copied, setCopied] = useState(false);
+
+  // Handle navigation state from Dashboard or Query History
+  useEffect(() => {
+    const state = location.state;
+    if (!state) return;
+
+    if (state.initialPrompt) {
+      setPrompt(state.initialPrompt);
+    } else if (state.reuseEntry) {
+      const entry = state.reuseEntry;
+      setPrompt(entry.prompt || '');
+      setExecResult(null);
+      setExecError(null);
+      if (entry.generatedQuery) {
+        const previewBase = {
+          prompt: entry.prompt || '',
+          needsClarification: false,
+          clarificationQuestion: null,
+          query: entry.generatedQuery,
+          explanation: entry.explanation || 'Reused from Query History.',
+          validation: { valid: false, validatedQuery: null, error: 'Validating against current DB...' },
+        };
+        setResult(previewBase);
+        if (isConnected) {
+          validateQueryApi(entry.generatedQuery)
+            .then((valRes) => {
+              setResult((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      validation: {
+                        valid: true,
+                        validatedQuery: valRes?.data?.validatedQuery,
+                        error: null,
+                      },
+                    }
+                  : prev
+              );
+            })
+            .catch((err) => {
+              setResult((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      validation: { valid: false, validatedQuery: null, error: err.message },
+                    }
+                  : prev
+              );
+            });
+        }
+      }
+    }
+  }, [location.state, isConnected]);
 
   function toggleCollection(name) {
     setSelectedCollections((prev) =>
@@ -68,13 +124,19 @@ export default function QueryEditor() {
     }
   }
 
-  async function handleExecute() {
+  async function runExecution(targetPage = 1, targetPageSize = pageSize, skipHistory = false) {
     if (!result?.query || !result?.validation?.valid || executing) return;
 
     setExecuting(true);
     setExecError(null);
     try {
-      const res = await executeQueryApi(result.query, { page: 1, pageSize: 20 });
+      const res = await executeQueryApi(result.query, {
+        page: targetPage,
+        pageSize: targetPageSize,
+        prompt: result.prompt,
+        explanation: result.explanation,
+        skipHistory,
+      });
       setExecResult(res?.data || null);
     } catch (err) {
       setExecError(err.message);
@@ -355,7 +417,7 @@ export default function QueryEditor() {
                   <button
                     type="button"
                     disabled={!isValidated || executing}
-                    onClick={handleExecute}
+                    onClick={() => runExecution(1, pageSize, false)}
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-medium transition-colors cursor-pointer disabled:cursor-not-allowed"
                   >
                     {executing ? (
@@ -372,7 +434,7 @@ export default function QueryEditor() {
         </div>
       </div>
 
-      {/* Bottom Section: Basic Execution Output (Full Results Dashboard in Milestone 5) */}
+      {/* Bottom Section: Results Dashboard */}
       {execError && (
         <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300 flex items-center gap-2.5">
           <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
@@ -380,27 +442,17 @@ export default function QueryEditor() {
         </div>
       )}
 
-      {execResult && (
-        <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-zinc-800/80 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 text-xs">
-              <span className="font-semibold text-zinc-200">
-                Execution Results ({execResult.returnedCount} of {execResult.totalCount})
-              </span>
-              <span className="inline-flex items-center gap-1 text-zinc-400 font-mono">
-                <Clock className="w-3.5 h-3.5 text-indigo-400" />
-                {execResult.executionTimeMs} ms
-              </span>
-            </div>
-            <span className="text-[11px] text-zinc-500">
-              Full interactive table &amp; pagination coming in Milestone 5
-            </span>
-          </div>
-          <pre className="p-4 text-xs font-mono text-zinc-300 overflow-x-auto max-h-[360px] bg-zinc-950/60">
-            {JSON.stringify(execResult.documents, null, 2)}
-          </pre>
-        </div>
-      )}
+      <ResultsDashboard
+        execResult={execResult}
+        generatedQuery={result?.query}
+        explanation={result?.explanation}
+        loading={executing}
+        onPageChange={(newPage) => runExecution(newPage, pageSize, true)}
+        onPageSizeChange={(newSize) => {
+          setPageSize(newSize);
+          runExecution(1, newSize, true);
+        }}
+      />
     </div>
   );
 }
