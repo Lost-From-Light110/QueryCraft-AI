@@ -225,7 +225,12 @@ npm run build
 
 ## 14. Screenshots
 
-*Add screenshots of the running application (Dashboard, Schema Explorer, Query Editor & Preview, Results Dashboard, and Query History) after connecting your local or Atlas MongoDB instance.*
+<img width="1919" height="901" alt="Screenshot 2026-12-04 192532" src="https://github.com/user-attachments/assets/5669dfd5-694e-493e-b9d0-0bfc8d175aeb" />
+<img width="1919" height="904" alt="Screenshot 2026-12-04 192543" src="https://github.com/user-attachments/assets/fbcfc304-ecd7-4bf9-9c97-708d90860815" />
+<img width="1919" height="901" alt="Screenshot 2026-12-04 192551" src="https://github.com/user-attachments/assets/42295f17-c8c1-4971-bc57-54f17c341cd4" />
+<img width="1919" height="897" alt="Screenshot 2026-12-04 192600" src="https://github.com/user-attachments/assets/403e112e-4f2d-42a4-91a2-a42665ff0150" />
+<img width="1919" height="896" alt="Screenshot 2026-12-04 192610" src="https://github.com/user-attachments/assets/27a8ecd4-f246-40b4-a238-177075fe656e" />
+
 
 ## 15. Future Improvements
 
