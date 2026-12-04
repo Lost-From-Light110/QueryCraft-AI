@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
-  Sparkles,
+  Terminal,
   Copy,
   Check,
   AlertCircle,
@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   ShieldX,
   Code2,
+  ArrowRight,
 } from 'lucide-react';
 import { useConnection } from '../context/ConnectionContext';
 import { generateQuery, executeQueryApi, validateQueryApi } from '../services/api';
@@ -44,7 +45,6 @@ export default function QueryEditor() {
   const [pageSize, setPageSize] = useState(20);
   const [copied, setCopied] = useState(false);
 
-  // Handle navigation state from Dashboard or Query History
   useEffect(() => {
     const state = location.state;
     if (!state) return;
@@ -57,15 +57,18 @@ export default function QueryEditor() {
       setExecResult(null);
       setExecError(null);
       if (entry.generatedQuery) {
-        const previewBase = {
+        setResult({
           prompt: entry.prompt || '',
           needsClarification: false,
           clarificationQuestion: null,
           query: entry.generatedQuery,
           explanation: entry.explanation || 'Reused from Query History.',
-          validation: { valid: false, validatedQuery: null, error: 'Validating against current DB...' },
-        };
-        setResult(previewBase);
+          validation: {
+            valid: false,
+            validatedQuery: null,
+            error: 'Validating against current DB...',
+          },
+        });
         if (isConnected) {
           validateQueryApi(entry.generatedQuery)
             .then((valRes) => {
@@ -87,7 +90,11 @@ export default function QueryEditor() {
                 prev
                   ? {
                       ...prev,
-                      validation: { valid: false, validatedQuery: null, error: err.message },
+                      validation: {
+                        valid: false,
+                        validatedQuery: null,
+                        error: err.message,
+                      },
                     }
                   : prev
               );
@@ -155,21 +162,28 @@ export default function QueryEditor() {
 
   if (!isConnected) {
     return (
-      <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-10 text-center">
-        <div className="h-12 w-12 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center mx-auto">
-          <Database className="w-6 h-6" />
+      <div className="rounded-xl qc-surface p-10 text-center">
+        <div
+          className="h-11 w-11 rounded-xl flex items-center justify-center mx-auto"
+          style={{
+            backgroundColor: 'var(--accent-soft)',
+            color: 'var(--accent-text)',
+            border: '1px solid var(--accent-border)',
+          }}
+        >
+          <Database className="w-5 h-5" />
         </div>
-        <h2 className="text-lg font-semibold text-zinc-100 mt-4">
+        <h2 className="text-base font-semibold qc-text-primary mt-4">
           Connect a Database to Generate Queries
         </h2>
-        <p className="text-sm text-zinc-400 mt-1.5 max-w-md mx-auto">
-          QueryCraft AI inspects your collection names and field types to generate accurate, schema-aware MongoDB queries.
+        <p className="text-sm qc-text-secondary mt-1.5 max-w-md mx-auto">
+          QueryCraft inspects your collection names and field types to generate accurate, schema-aware MongoDB queries.
         </p>
         <button
           onClick={openConnectModal}
-          className="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition-colors cursor-pointer"
+          className="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-lg qc-btn-primary text-xs font-medium transition-colors cursor-pointer"
         >
-          <Plug className="w-4 h-4" />
+          <Plug className="w-3.5 h-3.5" />
           Connect Database
         </button>
       </div>
@@ -181,19 +195,16 @@ export default function QueryEditor() {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Left Panel: Natural Language Input & Explanation */}
+        {/* Left Panel: Prompt Composer & Explanation */}
         <div className="lg:col-span-6 space-y-4">
-          <form
-            onSubmit={handleGenerate}
-            className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-5 space-y-4"
-          >
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold uppercase tracking-wider text-zinc-300 flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-indigo-400" />
-                Natural Language Request
+          <form onSubmit={handleGenerate} className="rounded-xl qc-surface p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-semibold uppercase tracking-wider qc-text-secondary flex items-center gap-2">
+                <Terminal className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                Natural Language Prompt
               </label>
-              <span className="text-[11px] text-zinc-500">
-                DB: <code className="text-zinc-300">{dbStatus.targetDb.databaseName}</code>
+              <span className="text-[11px] qc-text-muted font-mono">
+                {dbStatus.targetDb.databaseName}
               </span>
             </div>
 
@@ -202,13 +213,13 @@ export default function QueryEditor() {
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder="e.g. Show me all customers who registered in the last 30 days..."
-              className="w-full rounded-lg border border-zinc-800 bg-zinc-950/80 px-3.5 py-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-indigo-500 resize-none"
+              className="w-full rounded-lg qc-input px-3.5 py-3 text-sm resize-none"
             />
 
             {collections.length > 0 && (
               <div>
-                <p className="text-[11px] text-zinc-500 mb-1.5">
-                  Scope to collections (optional — defaults to all):
+                <p className="text-[11px] qc-text-muted mb-1.5">
+                  Scope to collections (optional):
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {collections.map((col) => {
@@ -220,8 +231,8 @@ export default function QueryEditor() {
                         onClick={() => toggleCollection(col.name)}
                         className={`px-2.5 py-1 rounded-md text-xs font-mono border transition-colors cursor-pointer ${
                           active
-                            ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
-                            : 'bg-zinc-950/60 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                            ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/35'
+                            : 'qc-inset qc-text-secondary hover:qc-text-primary'
                         }`}
                       >
                         {col.name}
@@ -233,18 +244,18 @@ export default function QueryEditor() {
             )}
 
             <div className="flex items-center justify-between pt-1">
-              <span className="text-[11px] text-zinc-500">
-                {prompt.length}/1000 chars
+              <span className="text-[11px] qc-text-muted font-mono tabular-nums">
+                {prompt.length}/1000
               </span>
               <button
                 type="submit"
                 disabled={loading || !prompt.trim()}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-medium transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg qc-btn-primary disabled:opacity-45 text-xs font-medium transition-colors cursor-pointer"
               >
                 {loading ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <ArrowRight className="w-3.5 h-3.5" />
                 )}
                 {loading ? 'Generating...' : 'Generate Query'}
               </button>
@@ -252,37 +263,37 @@ export default function QueryEditor() {
           </form>
 
           {error && (
-            <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300 flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
+            <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-700 dark:text-red-300 flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 text-red-500 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
           {result?.needsClarification && (
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-1.5">
-              <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
+              <div className="flex items-center gap-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
                 <HelpCircle className="w-4 h-4" />
                 Clarification Needed
               </div>
-              <p className="text-xs text-amber-200/90 leading-relaxed">
+              <p className="text-xs text-amber-800 dark:text-amber-200/90 leading-relaxed">
                 {result.clarificationQuestion}
               </p>
             </div>
           )}
 
           {result?.explanation && (
-            <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4 space-y-1.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                AI Explanation
+            <div className="rounded-xl qc-surface p-4 space-y-1.5">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider qc-text-muted">
+                Query Explanation
               </h3>
-              <p className="text-sm text-zinc-200 leading-relaxed">
+              <p className="text-sm qc-text-primary leading-relaxed">
                 {result.explanation}
               </p>
             </div>
           )}
 
-          <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4 space-y-2.5">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+          <div className="rounded-xl qc-surface p-4 space-y-2.5">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider qc-text-muted">
               Example Prompts
             </h3>
             <div className="flex flex-wrap gap-1.5">
@@ -291,7 +302,7 @@ export default function QueryEditor() {
                   key={ex}
                   type="button"
                   onClick={() => setPrompt(ex)}
-                  className="text-left px-2.5 py-1.5 rounded-lg border border-zinc-800 bg-zinc-950/60 hover:bg-zinc-800/70 text-xs text-zinc-300 transition-colors cursor-pointer"
+                  className="text-left px-2.5 py-1.5 rounded-md qc-inset hover:border-emerald-500/40 text-xs qc-text-secondary hover:qc-text-primary transition-colors cursor-pointer"
                 >
                   {ex}
                 </button>
@@ -301,11 +312,11 @@ export default function QueryEditor() {
         </div>
 
         {/* Right Panel: Query Preview & Execution Controls */}
-        <div className="lg:col-span-6 rounded-xl border border-zinc-800/80 bg-zinc-900/40 flex flex-col overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-zinc-800/80 flex items-center justify-between">
+        <div className="lg:col-span-6 rounded-xl qc-surface flex flex-col overflow-hidden">
+          <div className="px-5 py-3.5 border-b qc-border flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Code2 className="w-4 h-4 text-indigo-400" />
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
+              <Code2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <h3 className="text-xs font-semibold uppercase tracking-wider qc-text-secondary">
                 Query Preview
               </h3>
             </div>
@@ -313,11 +324,11 @@ export default function QueryEditor() {
               <button
                 type="button"
                 onClick={handleCopyQuery}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs text-zinc-300 hover:text-zinc-100 bg-zinc-950 border border-zinc-800 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs qc-btn-secondary transition-colors cursor-pointer"
               >
                 {copied ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    <Check className="w-3.5 h-3.5 text-emerald-500" />
                     Copied
                   </>
                 ) : (
@@ -333,7 +344,7 @@ export default function QueryEditor() {
           <div className="p-5 flex-1 flex flex-col space-y-4">
             {!result || result.needsClarification ? (
               <div className="flex-1 flex flex-col items-center justify-center text-center py-12">
-                <p className="text-sm text-zinc-400">
+                <p className="text-sm qc-text-muted max-w-xs">
                   {result?.needsClarification
                     ? 'Refine your prompt on the left to generate a query.'
                     : 'Enter a natural-language question and click Generate Query to preview and validate.'}
@@ -341,16 +352,16 @@ export default function QueryEditor() {
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 text-xs">
-                  <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
-                    <span className="text-zinc-500 block">Collection</span>
-                    <span className="font-mono font-semibold text-zinc-100 mt-0.5 block truncate">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                  <div className="rounded-lg qc-inset p-3">
+                    <span className="qc-text-muted block text-[11px]">Collection</span>
+                    <span className="font-mono font-semibold qc-text-primary mt-0.5 block truncate">
                       {result.query.collection}
                     </span>
                   </div>
-                  <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3">
-                    <span className="text-zinc-500 block">Operation</span>
-                    <span className="font-mono font-semibold text-indigo-300 mt-0.5 block">
+                  <div className="rounded-lg qc-inset p-3">
+                    <span className="qc-text-muted block text-[11px]">Operation</span>
+                    <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5 block">
                       {result.query.operation}
                     </span>
                   </div>
@@ -362,15 +373,19 @@ export default function QueryEditor() {
                     }`}
                   >
                     <span
-                      className={`block ${
-                        isValidated ? 'text-emerald-400/80' : 'text-red-400/80'
+                      className={`block text-[11px] ${
+                        isValidated
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-red-700 dark:text-red-400'
                       }`}
                     >
                       Validation
                     </span>
                     <span
                       className={`font-medium mt-0.5 flex items-center gap-1 ${
-                        isValidated ? 'text-emerald-300' : 'text-red-300'
+                        isValidated
+                          ? 'text-emerald-700 dark:text-emerald-300'
+                          : 'text-red-700 dark:text-red-300'
                       }`}
                     >
                       {isValidated ? (
@@ -389,36 +404,36 @@ export default function QueryEditor() {
                 </div>
 
                 {!isValidated && result?.validation?.error && (
-                  <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
+                  <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-700 dark:text-red-300">
                     {result.validation.error}
                   </div>
                 )}
 
                 <div className="text-xs">
-                  <span className="text-zinc-500 block mb-1">Original Request</span>
-                  <p className="rounded-lg border border-zinc-800 bg-zinc-950/50 px-3 py-2 text-zinc-300">
+                  <span className="qc-text-muted block mb-1">Original Request</span>
+                  <p className="rounded-lg qc-inset px-3 py-2 qc-text-primary">
                     {result.prompt}
                   </p>
                 </div>
 
                 <div className="flex-1 flex flex-col">
-                  <span className="text-xs text-zinc-500 block mb-1.5">
+                  <span className="text-xs qc-text-muted block mb-1.5">
                     Generated MongoDB Query
                   </span>
-                  <pre className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950/90 p-4 text-xs font-mono text-emerald-300 overflow-x-auto max-h-[300px]">
+                  <pre className="flex-1 rounded-lg qc-code p-4 text-xs font-mono overflow-x-auto max-h-[300px]">
                     {JSON.stringify(result.query, null, 2)}
                   </pre>
                 </div>
 
-                <div className="pt-2 flex flex-wrap items-center justify-between gap-2.5 border-t border-zinc-800/80">
-                  <span className="text-[11px] text-zinc-500">
-                    Max 100 docs · 5000ms timeout
+                <div className="pt-2.5 flex flex-wrap items-center justify-between gap-2.5 border-t qc-border">
+                  <span className="text-[11px] qc-text-muted font-mono">
+                    limit ≤ 100 · timeout 5000ms
                   </span>
                   <button
                     type="button"
                     disabled={!isValidated || executing}
                     onClick={() => runExecution(1, pageSize, false)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-medium transition-colors cursor-pointer disabled:cursor-not-allowed"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg qc-btn-primary disabled:opacity-40 text-xs font-medium transition-colors cursor-pointer disabled:cursor-not-allowed"
                   >
                     {executing ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -434,10 +449,9 @@ export default function QueryEditor() {
         </div>
       </div>
 
-      {/* Bottom Section: Results Dashboard */}
       {execError && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300 flex items-center gap-2.5">
-          <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-700 dark:text-red-300 flex items-center gap-2.5">
+          <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
           <span>Execution failed: {execError}</span>
         </div>
       )}

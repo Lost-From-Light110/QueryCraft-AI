@@ -1,9 +1,10 @@
 import { useLocation } from 'react-router-dom';
-import { RefreshCw, User, CircleDot, Plug, Unplug, Menu } from 'lucide-react';
+import { RefreshCw, Plug, Unplug, Menu, Sun, Moon } from 'lucide-react';
 import { useConnection } from '../context/ConnectionContext';
+import { useTheme } from '../context/ThemeContext';
 
 const routeTitles = {
-  '/': 'Dashboard',
+  '/': 'Overview',
   '/query': 'Query Editor',
   '/schema': 'Schema Explorer',
   '/history': 'Query History',
@@ -13,48 +14,52 @@ const routeTitles = {
 export default function TopNav({ onOpenMenu }) {
   const { pathname } = useLocation();
   const { dbStatus, loading, refreshStatus, openConnectModal, disconnect } = useConnection();
+  const { theme, toggleTheme } = useTheme();
 
-  const pageTitle = routeTitles[pathname] || 'QueryCraft AI';
+  const pageTitle = routeTitles[pathname] || 'QueryCraft';
   const targetConnected = dbStatus?.targetDb?.connected;
   const targetDbName = dbStatus?.targetDb?.databaseName;
 
   return (
-    <header className="h-16 shrink-0 border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur-sm px-4 sm:px-6 flex items-center justify-between gap-2">
-      {/* Left: Hamburger (mobile) + Page Title */}
+    <header
+      className="h-14 shrink-0 border-b qc-border px-4 sm:px-6 flex items-center justify-between gap-2 sticky top-0 z-20"
+      style={{ backgroundColor: 'var(--bg-surface)' }}
+    >
+      {/* Left: Mobile Menu + Page Title */}
       <div className="flex items-center gap-2.5 min-w-0">
         <button
           type="button"
           onClick={onOpenMenu}
           aria-label="Open navigation menu"
-          className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 border border-zinc-800/80 md:hidden cursor-pointer shrink-0"
+          className="p-1.5 rounded-lg qc-btn-secondary md:hidden cursor-pointer shrink-0"
         >
           <Menu className="w-4 h-4" />
         </button>
-        <h1 className="text-sm sm:text-base font-semibold text-zinc-100 tracking-tight truncate">
+        <h1 className="text-sm sm:text-[15px] font-semibold qc-text-primary tracking-tight truncate">
           {pageTitle}
         </h1>
       </div>
 
-      {/* Right: Connection Status & Controls */}
+      {/* Right: Connection Status, Connect/Disconnect, Theme Toggle */}
       <div className="flex items-center gap-2 shrink-0">
         <div
-          className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-medium border max-w-[140px] sm:max-w-none ${
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border max-w-[130px] sm:max-w-none ${
             targetConnected
-              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25'
-              : 'bg-zinc-900 text-zinc-400 border-zinc-800'
+              ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
+              : 'qc-inset qc-text-secondary'
           }`}
         >
-          <CircleDot
-            className={`w-3.5 h-3.5 shrink-0 ${
-              targetConnected ? 'text-emerald-400' : 'text-zinc-500'
+          <span
+            className={`h-2 w-2 rounded-full shrink-0 ${
+              targetConnected ? 'bg-emerald-500' : 'bg-gray-400 dark:bg-gray-600'
             }`}
           />
-          <span className="truncate">
+          <span className="truncate font-mono text-[11px]">
             {loading
-              ? 'Checking...'
+              ? 'checking...'
               : targetConnected
               ? targetDbName
-              : 'No DB'}
+              : 'disconnected'}
           </span>
         </div>
 
@@ -62,7 +67,7 @@ export default function TopNav({ onOpenMenu }) {
           <button
             onClick={disconnect}
             title="Disconnect target database"
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium text-red-300 hover:text-red-200 bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-red-600 dark:text-red-400 bg-red-500/10 hover:bg-red-500/15 border border-red-500/20 transition-colors cursor-pointer"
           >
             <Unplug className="w-3.5 h-3.5 shrink-0" />
             <span className="hidden sm:inline">Disconnect</span>
@@ -70,7 +75,7 @@ export default function TopNav({ onOpenMenu }) {
         ) : (
           <button
             onClick={openConnectModal}
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-500 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium qc-btn-primary transition-colors cursor-pointer"
           >
             <Plug className="w-3.5 h-3.5 shrink-0" />
             <span className="hidden sm:inline">Connect DB</span>
@@ -81,26 +86,23 @@ export default function TopNav({ onOpenMenu }) {
         <button
           onClick={refreshStatus}
           title="Refresh connection status"
-          className="hidden sm:inline-flex p-2 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 border border-zinc-800/80 transition-colors cursor-pointer"
+          className="hidden sm:inline-flex p-1.5 rounded-lg qc-btn-secondary transition-colors cursor-pointer"
         >
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
         </button>
 
-        <div className="hidden md:block h-6 w-px bg-zinc-800" />
-
-        <div className="hidden md:flex items-center gap-2.5 pl-1">
-          <div className="h-8 w-8 rounded-full bg-zinc-900 border border-zinc-700 flex items-center justify-center text-zinc-300">
-            <User className="w-4 h-4" />
-          </div>
-          <div className="text-left">
-            <p className="text-xs font-medium text-zinc-200 leading-none">
-              Developer
-            </p>
-            <p className="text-[11px] text-zinc-500 mt-0.5 leading-none">
-              Local Session
-            </p>
-          </div>
-        </div>
+        <button
+          onClick={toggleTheme}
+          title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          aria-label="Toggle color theme"
+          className="p-1.5 rounded-lg qc-btn-secondary transition-colors cursor-pointer"
+        >
+          {theme === 'dark' ? (
+            <Sun className="w-4 h-4 text-amber-400" />
+          ) : (
+            <Moon className="w-4 h-4 text-slate-600" />
+          )}
+        </button>
       </div>
     </header>
   );
